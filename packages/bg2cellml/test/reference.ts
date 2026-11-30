@@ -257,7 +257,7 @@ export function loadPythonFramework(manifest: Manifest = loadManifest()): Python
  * `<root/>`), so they can't be regenerated from them.
  */
 export const FORK_ADDITIONS = {
-  commit: '3dd3e61ca77fe4965d34aa6b2b715a3f4edd0e32',
+  commit: '439f10331e231dbd72b29126f1222d0d64927326',
   /** Each changed file's hash at `commit`. */
   files: {
     'schema/ontology.ttl': 'a7baff79a1646afd1c6839d71449a6f550812f093fb66368aa1914ca6dd0fc98',
