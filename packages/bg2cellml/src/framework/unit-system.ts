@@ -87,7 +87,11 @@ export class Rescaler {
       flow: this.variable(domain.flow, context),
       potential: this.variable(domain.potential, context),
       quantity: this.variable(domain.quantity, context),
-      constants: domain.constants.map((constant) => this.variable(constant, context)),
+      constants: domain.constants.map((constant) => ({
+        ...constant,
+        ...this.variable(constant, context),
+        ...(constant.definedBy === undefined ? {} : { definedBy: this.equations([constant.definedBy], context)[0]! }),
+      })),
     }
   }
 

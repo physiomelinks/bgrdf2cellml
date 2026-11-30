@@ -34,8 +34,8 @@ beforeAll(async () => {
 const MODELS = `${REPO_ROOT}packages/bg2cellml/test/models/`
 const model = (name: string): string => readFileSync(`${MODELS}fork/${name}.ttl`, 'utf8')
 const SOURCE_URI = 'https://example.org/models/fork.ttl'
-/** The Chemical domain's RT. */
-const RT = 2578.73058
+/** The chemical domain's RT = R*T at its default temperature. */
+const RT = 8.314462618 * 310.15
 
 const run = (turtle: string, unitSystem?: UnitSystemId): Promise<ConversionResult> =>
   converter.convert(turtle, { sourceUri: SOURCE_URI, rdfSource: true, ...(unitSystem === undefined ? {} : { unitSystem }) })

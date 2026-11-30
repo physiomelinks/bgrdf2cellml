@@ -125,14 +125,18 @@ function pythonModel(file: string): Model {
 
 function expectSameVariables(ours: Model, python: Model): void {
   const constants = new Set([...framework.domains.values()].flatMap((domain) => domain.constants.map((constant) => constant.name)))
-  const ourRows = variablesOf(ours)
+  const all = variablesOf(ours)
   const theirRows = constantsByName(variablesOf(python), constants)
+  // Python has RT's value where ours has R and T, and RT = R*T (`differences.test.ts`)
+  const valueOf = (name: string): number | undefined => all.find((row) => row.name === name)?.initialValue
+  const ourRows = all.filter((row) => row.name !== 'R' && row.name !== 'T')
   expect(ourRows.map((row) => row.name)).toEqual(theirRows.map((row) => row.name))
   ourRows.forEach((row, index) => {
     const theirs = theirRows[index]!
     const message = `${row.name}: ${row.units.name()} and ${theirs.units.name()}`
     expect(libcellml.Units.equivalent(row.units, theirs.units), message).toBe(true)
-    expect(row.initialValue, `${row.name}'s initial value`).toBe(theirs.initialValue)
+    if (row.name === 'RT' && row.initialValue === undefined) expect(valueOf('R')! * valueOf('T')!).toBeCloseTo(theirs.initialValue!, 5)
+    else expect(row.initialValue, `${row.name}'s initial value`).toBe(theirs.initialValue)
     row.units.delete?.()
     theirs.units.delete?.()
   })

@@ -32,6 +32,9 @@ import {
   type Units,
 } from '@physiomelinks/cellml-units'
 
+import { variables } from '@physiomelinks/math-ast'
+
+import type { Domain, DomainConstant } from '../framework/framework.js'
 import { VOI_NAME } from '../framework/templates.js'
 import { addEquations, type CellMLEquation } from './equations.js'
 import { cleanName, type Value, type VariableDefinition } from '../framework/variables.js'
@@ -316,9 +319,14 @@ function collectVariables(libcellml: LibCellML, model: BondgraphModel, log: Issu
   // The model's own value of a constant (`bgf:constantValue`) replaces the template's
   const constantValues: readonly ModelConstantValue[] = model.constantValues ?? []
   const used = new Set<ModelConstantValue>()
-  const given = (constant: VariableDefinition, element: BondgraphElement): Value | undefined => {
+  const given = (constant: DomainConstant, element: BondgraphElement): Value | undefined => {
     const own = constantValues.find((value) => value.name === constant.name && (value.domain === undefined || value.domain === element.domain.iri))
     if (own === undefined) return undefined
+    if (constant.fixed === true || constant.definedBy !== undefined) {
+      if (!used.has(own)) log.report(`The model can't give constant ${constant.name} a value: ${notSettable(constant, element.domain)}`, model.iri)
+      used.add(own)
+      return undefined
+    }
     used.add(own)
     if (own.value.units !== undefined && !compatible(libcellml, own.value.units, constant.units)) {
       log.reportIssue({
@@ -376,6 +384,16 @@ function collectVariables(libcellml: LibCellML, model: BondgraphModel, log: Issu
 
   const sorted = [...found.values()].sort((a, b) => byKey(a.name, b.name))
   return [...fixed.values(), ...sorted]
+}
+
+/** Why a model can't set a constant: it is fixed, or defined by others, which it names those it can set of. */
+function notSettable(constant: DomainConstant, domain: Domain): string {
+  const where = prettyUri(domain.iri)
+  if (constant.definedBy === undefined) return `it is a fixed constant of ${where}`
+  const from = variables(constant.definedBy.right)
+  const settable = domain.constants.filter((other) => from.includes(other.name) && other.fixed !== true && other.definedBy === undefined)
+  const instead = settable.length === 0 ? '' : `; give ${settable.map((other) => other.name).join(' or ')} instead`
+  return `${where} defines it from ${from.join(' and ')}${instead}`
 }
 
 function constantCandidate(constant: VariableDefinition, element: BondgraphElement): Candidate {
