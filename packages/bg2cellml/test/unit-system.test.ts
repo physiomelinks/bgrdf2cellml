@@ -124,14 +124,16 @@ describe('Cellular', () => {
   /** example_B1 with its values in fmol. */
   const b1Fmol = readSource(b1).replaceAll(' mol"', ' fmol"').replaceAll(' mol-1"', ' fmol-1"').replaceAll(' mol/s"', ' fmol/s"')
 
-  it('writes example_B1 in fmol, with RT and F as they are and names from the PhLynx units', async () => {
+  it('writes example_B1 in fmol, with R, T, RT and F as they are and names from the PhLynx units', async () => {
     const result = await convert(b1, { unitSystem: 'cellular', knownUnits: PHLYNX_UNITS }, b1Fmol)
     expect(result.ok).toBe(true)
     expect(result.issues).toEqual([])
     expect(result.units.renamed).toEqual({})
     const found = cellmlVariables(result.cellml!)
     expect(found).toMatchObject({
-      RT: { units: 'J_per_mol', value: 2578.73058 },
+      R: { value: 8.314462618 },
+      T: { units: 'kelvin', value: 310.15 },
+      RT: { units: 'J_per_mol' },
       F: { units: 'C_per_mol', value: 96485 },
       q_1: { units: 'fmol', value: 1 },
       K_q_1: { units: 'per_fmol', value: 1 },
@@ -263,10 +265,13 @@ describe('every template, in every preset', () => {
     })
     const domain = reaction.domain
     expect([domain.flow.units, domain.potential.units, domain.quantity.units]).toEqual(['fmol/s', 'J/mol', 'fmol'])
-    expect(domain.constants.map((c) => [c.name, c.units, c.value!.magnitude])).toEqual([
+    expect(domain.constants.map((c) => [c.name, c.units, c.value?.magnitude])).toEqual([
       ['F', 'C/mol', 96485],
-      ['RT', 'J/mol', 2578.73058],
+      ['R', 'J/(mol.K)', 8.314462618],
+      ['RT', 'J/mol', undefined],
+      ['T', 'K', 310.15],
     ])
+    expect(domain.constants.find((c) => c.name === 'RT')!.definedBy).toBeDefined()
     expect(converter.framework!.withUnitSystem('cellular')).toBe(cellular)
     expect(converter.framework!.withUnitSystem('si')).toBe(converter.framework)
   })

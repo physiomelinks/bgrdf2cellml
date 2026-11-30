@@ -42,16 +42,23 @@ export const DECLARED_DOMAINS = `
     WHERE { ?domain a bgf:PhysicalDomain }
     ORDER BY ?domain`
 
-/** Python's query has no ORDER BY, so the order of constants depends on the oxigraph build; here they are sorted by name. */
+/**
+ * A domain's constants: each has a value, or units and an equation in the
+ * domain's other constants (`bgf:definedBy`), and may be fixed (`bgf:isFixed`).
+ * Python's query has no ORDER BY, so the order of constants depends on the
+ * oxigraph build; here they are sorted by name.
+ */
 export const domainConstantsQuery = (domain: string): string => `
-    SELECT DISTINCT ?name ?value
+    SELECT DISTINCT ?name ?value ?units ?definedBy ?fixed
     WHERE {
         ${iri(domain)}
             a bgf:PhysicalDomain ;
-            bgf:hasConstant [
-                bgf:varName ?name ;
-                bgf:hasValue ?value
-            ] .
+            bgf:hasConstant ?constant .
+        ?constant bgf:varName ?name .
+        OPTIONAL { ?constant bgf:hasValue ?value }
+        OPTIONAL { ?constant bgf:hasUnits ?units }
+        OPTIONAL { ?constant bgf:definedBy ?definedBy }
+        OPTIONAL { ?constant bgf:isFixed ?fixed }
     } ORDER BY ?name`
 
 export const ELEMENT_TEMPLATE_DEFINITIONS = `

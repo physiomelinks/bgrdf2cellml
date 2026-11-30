@@ -37,14 +37,33 @@ import { TRANSFORM_RATIO_NAME, type BondgraphJunction } from './junctions.js'
 import { prettyUri } from './names.js'
 import type { BondNetwork } from './network.js'
 
-/** Where an equation comes from: an element's constitutive relation, an element acting as a junction, or a junction. */
-export type EquationProvenance = 'cr' | 'be' | 'js'
+/**
+ * Where an equation comes from: an element's constitutive relation, an element
+ * acting as a junction, a junction, or the definition of a domain constant
+ * (`RT = R*T`).
+ */
+export type EquationProvenance = 'cr' | 'be' | 'js' | 'dc'
 
 export interface ModelEquation {
   readonly equation: Equation
   readonly provenance: EquationProvenance
-  /** The IRI of the element or junction it comes from. */
+  /** The IRI of the element, junction or domain it comes from. */
   readonly source: string
+}
+
+/**
+ * The equations defining the constants of the elements' domains
+ * (`bgf:definedBy`), each constant's once: domains that share a constant
+ * (`RT` in the chemical and hydraulic domains) share its one CellML variable.
+ */
+export function domainConstantEquations(elements: Iterable<BondgraphElement>): ModelEquation[] {
+  const defined = new Map<string, ModelEquation>()
+  for (const { domain } of elements) {
+    for (const { name, definedBy } of domain.constants) {
+      if (definedBy !== undefined && !defined.has(name)) defined.set(name, { equation: definedBy, provenance: 'dc', source: domain.iri })
+    }
+  }
+  return [...defined.values()]
 }
 
 interface EquationContext {

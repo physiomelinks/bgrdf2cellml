@@ -12,7 +12,7 @@ import { canonicalise, divide, eq, equals, type Equation } from '@physiomelinks/
 import * as oxigraph from 'oxigraph'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { BondgraphModel, type BondgraphFramework, type ModelRuntime } from '../src/index.js'
+import { BondgraphModel, type BondgraphFramework, type ModelEquation, type ModelRuntime } from '../src/index.js'
 import { bgRdfFramework, frameworkRuntime } from './framework-fixtures.js'
 import { forPython, pythonEquation } from './python-math.js'
 import { loadFixedPythonModel, loadManifest, loadPythonModel, readSource, type PythonModel, type ReferenceCase } from './reference.js'
@@ -27,6 +27,8 @@ beforeAll(async () => {
 })
 
 const loadCase = (c: ReferenceCase): BondgraphModel => BondgraphModel.fromTurtle(framework, runtime, readSource(c), c.baseIri)
+/** A model's equations as Python has them: without the definitions of domain constants (`RT = R*T`), which it doesn't have. */
+const pythonsOf = (model: BondgraphModel): ModelEquation[] => model.equations.filter((e) => e.provenance !== 'dc')
 const messages = (model: BondgraphModel): string[] => model.log.issues.map((issue) => issue.message)
 const caseNamed = (name: string): ReferenceCase => manifest.cases.find((c) => c.name === name)!
 
@@ -60,9 +62,9 @@ describe('equations of the reference models', () => {
     })
 
     it('has the equations Python has, in the same order and from the same places', () => {
-      expect(model.equations.map((e) => e.provenance)).toEqual(python.equations.map((e) => e.provenance))
+      expect(pythonsOf(model).map((e) => e.provenance)).toEqual(python.equations.map((e) => e.provenance))
       python.equations.forEach((theirs, index) => {
-        const ours = forPython(model.equations[index]!.equation)
+        const ours = forPython(pythonsOf(model)[index]!.equation)
         expect(equals(ours, theirEquation(theirs.mathml)), `${index}: ${theirs.text}`).toBe(true)
       })
     })
@@ -70,10 +72,17 @@ describe('equations of the reference models', () => {
     it('keeps each element’s and junction’s own equations', () => {
       const own = [...model.elements.values()].flatMap((e) => [...(e.constitutiveRelation ?? []), ...e.equations])
       own.push(...[...model.junctions.values()].flatMap((j) => j.equations))
-      expect(own).toEqual(model.equations.map((e) => e.equation))
-      for (const { provenance, source } of model.equations) {
+      expect(own).toEqual(pythonsOf(model).map((e) => e.equation))
+      for (const { provenance, source } of pythonsOf(model)) {
         expect(provenance === 'js' ? model.junctions.has(source) : model.elements.has(source), source).toBe(true)
       }
+      // and, last, RT = R*T once where an element's domain defines it (chemical, hydraulic), from that domain
+      const domains = new Set([...model.elements.values()].map((element) => element.domain))
+      const definesRT = [...domains].some((domain) => domain.constants.some((c) => c.definedBy !== undefined))
+      const defined = model.equations.filter((e) => e.provenance === 'dc')
+      expect(defined.map((e) => forPython(e.equation).left)).toEqual(definesRT ? [{ type: 'Identifier', name: 'RT' }] : [])
+      expect(model.equations.slice(model.equations.length - defined.length)).toEqual(defined)
+      for (const { source } of defined) expect([...domains].some((domain) => domain.iri === source)).toBe(true)
     })
   })
 
@@ -83,8 +92,8 @@ describe('equations of the reference models', () => {
       const unfixed = loadPythonModel(c).equations
       const model = loadCase(c)
       const same =
-        unfixed.length === model.equations.length &&
-        unfixed.every((theirs, i) => equals(forPython(model.equations[i]!.equation), theirEquation(theirs.mathml)))
+        unfixed.length === pythonsOf(model).length &&
+        unfixed.every((theirs, i) => equals(forPython(pythonsOf(model)[i]!.equation), theirEquation(theirs.mathml)))
       return same ? [] : [c.name]
     })
     // RC_labelled_bonds has no unfixed fixture, as Python fails on it

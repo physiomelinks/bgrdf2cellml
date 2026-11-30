@@ -40,7 +40,7 @@ import { buildNetwork, inferBonds, loadBonds, type BondgraphBond, type NetworkNo
 import { assignDomains } from './domains.js'
 import { assignElementVariables } from './element-variables.js'
 import { loadElements, type BondgraphElement } from './elements.js'
-import { buildEquations, type ModelEquation } from './equations.js'
+import { buildEquations, domainConstantEquations, type ModelEquation } from './equations.js'
 import { assignJunctionVariables, loadJunctions, type BondgraphJunction } from './junctions.js'
 import { applyNaming } from './naming.js'
 import { UniqueNames, prettyUri } from './names.js'
@@ -213,6 +213,7 @@ export class BondgraphModel {
     if (until === 'variables') return model
 
     model.equations.push(...buildEquations(all, { flowVariables: options.flowVariables ?? false, solveTransforms: options.solveTransforms ?? false }))
+    model.equations.push(...domainConstantEquations(model.elements.values()))
     if (options.naming) {
       const renamed = applyNaming(model.iri, { graph: model.graph, log: model.log, elements: model.elements, junctions: model.junctions, equations: model.equations })
       for (const [from, to] of renamed) model.renamed.set(from, to)
