@@ -32,7 +32,7 @@ import {
   type Units,
 } from '@physiomelinks/cellml-units'
 
-import { variables } from '@physiomelinks/math-ast'
+import { variables as variablesOf } from '@physiomelinks/math-ast'
 
 import type { Domain, DomainConstant } from '../framework/framework.js'
 import { VOI_NAME } from '../framework/templates.js'
@@ -288,8 +288,11 @@ export function buildCellMLModel(libcellml: LibCellML, model: BondgraphModel, lo
   try {
     const units = new UnitsDefinitions(libcellml, cellml, known)
 
+    // libCellML's Analyser can't type a `t` no equation uses, as in a model with no storage.
+    const usesVoi = model.equations.some(({ equation }) => variablesOf(equation).includes(VOI_NAME))
     const variables: CellMLVariable[] = []
     for (const candidate of collectVariables(libcellml, model, log)) {
+      if (candidate.kind === 'voi' && !usesVoi) continue
       const variable = makeVariable(libcellml, component, componentName, units, candidate, log, options.publicInterfaces ?? false)
       if (variable !== undefined) variables.push(variable)
     }
@@ -390,7 +393,7 @@ function collectVariables(libcellml: LibCellML, model: BondgraphModel, log: Issu
 function notSettable(constant: DomainConstant, domain: Domain): string {
   const where = prettyUri(domain.iri)
   if (constant.definedBy === undefined) return `it is a fixed constant of ${where}`
-  const from = variables(constant.definedBy.right)
+  const from = variablesOf(constant.definedBy.right)
   const settable = domain.constants.filter((other) => from.includes(other.name) && other.fixed !== true && other.definedBy === undefined)
   const instead = settable.length === 0 ? '' : `; give ${settable.map((other) => other.name).join(' or ')} instead`
   return `${where} defines it from ${from.join(' and ')}${instead}`

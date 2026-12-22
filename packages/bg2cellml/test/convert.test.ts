@@ -286,6 +286,23 @@ ${body}`
     expect(Object.values(result.elements).map((element) => element.kind).sort()).toEqual(['element', 'element', 'element'])
   })
 
+  it('converts a reaction between two fixed potentials, with no storage, to an algebraic model without t', async () => {
+    const potential = (id: string, species: string, value: string): string => `:${id} a celldl:Component, bgf:ChemicalPotential ;
+  bgf:hasSymbol "Se" ; bgf:hasSpecies "${species}" ; bgf:hasValue "${value} J/mol"^^cdt:ucum .
+`
+    const noStorage = `${PREFIXES}
+<> a celldl:Document, bgf:BondgraphModel ;
+  bgf:hasBondElement :Re_r, :Se_A, :Se_B .
+${potential('Se_A', 'A', '1000')}${potential('Se_B', 'B', '-1000')}:Re_r a celldl:Component, bgf:ChemicalReactionNode ;
+  bgf:hasSymbol "Re" ; bgf:hasSpecies "r" ;
+  bgf:parameterValue [ bgf:varName "kappa" ; bgf:hasValue "1e-18 mol/s"^^cdt:ucum ] .
+${connection('A_r', 'Se_A', 'Re_r')}${connection('r_B', 'Re_r', 'Se_B')}`
+    const result = await converter.convert(noStorage, { rdfSource: true })
+    expect(result).toMatchObject({ ok: true, runnable: true, modelType: 'algebraic', checks: 'full', issues: [] })
+    expect(result.cellml).not.toContain('name="t"')
+    expect((await converter.convert(reaction, { rdfSource: true })).cellml).toContain('name="t"')
+  })
+
   it('converts an RC circuit of capacitive and resistive nodes to runnable CellML', async () => {
     const result = await converter.convert(rcCircuit, { rdfSource: true })
     expect(result).toMatchObject({ ok: true, runnable: true, checks: 'full', issues: [] })
