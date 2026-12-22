@@ -20,12 +20,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/physiomelinks/celldl2cellml.git",
+    "url": "git+https://github.com/physiomelinks/bgrdf2cellml.git",
     "directory": "packages/bg2cellml"
   },
-  "homepage": "https://github.com/physiomelinks/celldl2cellml/tree/main/packages/bg2cellml#readme",
+  "homepage": "https://github.com/physiomelinks/bgrdf2cellml/tree/main/packages/bg2cellml#readme",
   "bugs": {
-    "url": "https://github.com/physiomelinks/celldl2cellml/issues"
+    "url": "https://github.com/physiomelinks/bgrdf2cellml/issues"
   },
   "keywords": [
     "bond-graph",
