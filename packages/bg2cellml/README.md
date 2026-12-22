@@ -105,7 +105,7 @@ A model can name its variables its own way with physiomelinks/BG-RDF's `bgf:Nami
 
 `convert()` writes a source or composite element, acting as a junction, in terms of its neighbours' flow and potential variables: a store with a zero node fed by a reaction has `v_q_S1_c = -v_Rx_R1_c`, and one on several reactions the signed sum of their flows, where `celldl2cellml()`, as Python, writes each reaction's rate expression again. A port's potential that only equals a store's (`u_f_Rx_R1_c = u_q_S1_c`) is kept, as the manifest lists it. A transform node's equation is solved for its own port variable where its left side is a neighbour's variable another equation already defines (a capacitor's potential, a reaction's flow), as in Finbar Argus's BG-Tools, so that variable is defined once and the model stays an ODE. `test/flow-variables.test.ts` checks the two simulate alike.
 
-In Node, also pass a `domParser` (`new DOMParser()` from `@xmldom/xmldom`); browsers have their own. With Vite, keep both modules out of dependency pre-bundling (`optimizeDeps: { exclude: ['libcellml.js', 'oxigraph'] }`), as each finds its `.wasm` from its own URL. [`examples/browser`](https://github.com/physiomelinks/celldl2cellml/tree/main/examples/browser) in the repository is a complete page.
+In Node, also pass a `domParser` (`new DOMParser()` from `@xmldom/xmldom`); browsers have their own. With Vite, keep both modules out of dependency pre-bundling (`optimizeDeps: { exclude: ['libcellml.js', 'oxigraph'] }`), as each finds its `.wasm` from its own URL. [`examples/browser`](https://github.com/physiomelinks/bgrdf2cellml/tree/main/examples/browser) in the repository is a complete page.
 
 ### In a Web Worker
 
