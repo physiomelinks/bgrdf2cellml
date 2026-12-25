@@ -52,9 +52,10 @@ const bgRdfMathml = ['templates', 'examples'].flatMap((dir) =>
 )
 
 describe('BG-RDF MathML', () => {
-  it('finds the 17 template relations and 2 example values', () => {
-    // CellDL/BG-RDF's 14, and physiomelinks/BG-RDF's saturating reaction and store and Bernoulli resistor
-    expect(bgRdfMathml.filter(([name]) => name.startsWith('templates/'))).toHaveLength(17)
+  it('finds the 19 template relations and 2 example values', () => {
+    // CellDL/BG-RDF's 14, and physiomelinks/BG-RDF's saturating reaction and store, Bernoulli resistor and the chemical
+    // and hydraulic domains' RT = R*T
+    expect(bgRdfMathml.filter(([name]) => name.startsWith('templates/'))).toHaveLength(19)
     expect(bgRdfMathml.filter(([name]) => name.startsWith('examples/'))).toHaveLength(2)
   })
 

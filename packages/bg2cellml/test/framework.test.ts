@@ -26,6 +26,10 @@ beforeAll(async () => {
   await frameworkRuntime()
 })
 
+/** MathML, quoted for a Turtle string, for `left = right` (two names). */
+const KEQ = (left: string, right: string): string =>
+  `<math xmlns=\\"http://www.w3.org/1998/Math/MathML\\"><apply><eq/><ci>${left}</ci><ci>${right}</ci></apply></math>`
+
 //==============================================================================
 
 describe('BG-RDF domains', () => {
@@ -42,12 +46,21 @@ describe('BG-RDF domains', () => {
     expect([...framework.domains.keys()]).toEqual(['Chemical', 'Electrical', 'Hydraulic', 'Mechanical'].map(bgf))
   })
 
-  it('give Chemical RT = 2578.73058 J/mol and F = 0.96485e5 C/mol', () => {
+  it('give Chemical F = 0.96485e5 C/mol, a fixed R, T = 310.15 K and RT = R*T', () => {
     // Sorted by name; Python's order depends on its oxigraph build
-    expect(domain('Chemical').constants).toEqual([
+    const [F, R, RT, T] = domain('Chemical').constants
+    expect([F, R, T]).toEqual([
       { name: 'F', units: 'C/mol', value: { magnitude: 96485, units: 'C/mol' } },
-      { name: 'RT', units: 'J/mol', value: { magnitude: 2578.73058, units: 'J/mol' } },
+      { name: 'R', units: 'J/(mol.K)', value: { magnitude: 8.314462618, units: 'J/(mol.K)' }, fixed: true },
+      { name: 'T', units: 'K', value: { magnitude: 310.15, units: 'K' } },
     ])
+    expect(RT).toMatchObject({ name: 'RT', units: 'J/mol' })
+    expect(RT!.value).toBeUndefined()
+    expect(RT!.definedBy).toEqual({
+      type: 'Equal',
+      left: { type: 'Identifier', name: 'RT' },
+      right: { type: 'Multiply', children: [{ type: 'Identifier', name: 'R' }, { type: 'Identifier', name: 'T' }] },
+    })
   })
 
   // framework.json: the domains as the Python bg2cellml loads them
@@ -59,14 +72,22 @@ describe('BG-RDF domains', () => {
       expect(loaded[kind], kind).toMatchObject({ name: python[kind].name, type: python[kind].type })
       expectSameUnits(loaded[kind].units, python[kind].units!)
     }
+    // The fork's R and T are new; its RT is R*T, which is Python's value
     const constants = [...python.constants].sort((a, b) => a.name.localeCompare(b.name))
-    expect(loaded.constants.map((c) => c.name)).toEqual(constants.map((c) => c.name))
-    loaded.constants.forEach((constant, index) => {
+    const ours = loaded.constants.filter((c) => c.name !== 'R' && c.name !== 'T')
+    expect(ours.map((c) => c.name)).toEqual(constants.map((c) => c.name))
+    const valueOf = (name: string): number => loaded.constants.find((c) => c.name === name)!.value!.magnitude
+    ours.forEach((constant, index) => {
       const expected = constants[index]!
       expect(constant.type).toBeUndefined()
       expectSameUnits(constant.units, expected.units!)
-      expect(constant.value!.magnitude).toBe(expected.value!.magnitude)
-      expectSameUnits(constant.value!.units!, expected.value!.units!)
+      if (constant.definedBy === undefined) {
+        expect(constant.value!.magnitude).toBe(expected.value!.magnitude)
+        expectSameUnits(constant.value!.units!, expected.value!.units!)
+      } else {
+        expect(constant.name).toBe('RT')
+        expect(valueOf('R') * valueOf('T')).toBeCloseTo(expected.value!.magnitude, 5)
+      }
     })
   })
 
@@ -74,8 +95,10 @@ describe('BG-RDF domains', () => {
     expect([...framework.domains.keys()]).toEqual(Object.keys(loadPythonFramework().domains))
   })
 
-  it('give Hydraulic the same RT as Chemical', () => {
-    expect(domain('Hydraulic').constants[0]).toEqual(domain('Chemical').constants[1])
+  it('give Hydraulic the same R, T and RT as Chemical', () => {
+    const shared = (name: string) => domain(name).constants.filter((c) => c.name !== 'F')
+    expect(shared('Hydraulic')).toEqual(shared('Chemical'))
+    expect(shared('Hydraulic').map((c) => c.name)).toEqual(['R', 'RT', 'T'])
   })
 })
 
@@ -134,6 +157,26 @@ describe('domain declarations', () => {
       'a constant that is a string',
       { extra: `bgf:hasConstant [ bgf:varName "K" ; bgf:hasValue "10 J" ]` },
       `Literal value has unexpected datatype: <${xsd('string')}>`,
+    ],
+    [
+      'a constant with neither a value nor a definition',
+      { extra: `bgf:hasConstant [ bgf:varName "K" ; bgf:hasUnits "J"^^cdt:ucumunit ]` },
+      'Constant K of <https://example.org/test#Bad> needs either a value or an equation defining it (bgf:definedBy), not neither',
+    ],
+    [
+      'a constant with both a value and a definition',
+      { extra: `bgf:hasConstant [ bgf:varName "K" ; bgf:hasValue "1 J"^^cdt:ucum ; bgf:definedBy "${KEQ('K', 'K')}" ]` },
+      'Constant K of <https://example.org/test#Bad> needs either a value or an equation defining it (bgf:definedBy), not both',
+    ],
+    [
+      'a constant defined by a name that is not another constant',
+      { extra: `bgf:hasConstant [ bgf:varName "K" ; bgf:hasUnits "J"^^cdt:ucumunit ; bgf:definedBy "${KEQ('K', 'x')}" ]` },
+      'Constant K of <https://example.org/test#Bad> is defined by x, which must be other constants of the domain',
+    ],
+    [
+      'a constant whose definition is for another name',
+      { extra: `bgf:hasConstant [ bgf:varName "K" ; bgf:hasUnits "J"^^cdt:ucumunit ; bgf:definedBy "${KEQ('L', 'M')}" ], [ bgf:varName "M" ; bgf:hasValue "1 J"^^cdt:ucum ]` },
+      'Constant K of <https://example.org/test#Bad> must be defined by one equation with K on its left side',
     ],
     [
       'two constants with one name',

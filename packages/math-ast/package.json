@@ -1,7 +1,7 @@
 {
   "name": "@physiomelinks/math-ast",
   "description": "A small expression tree for Content MathML: read, build, compare, substitute, tidy and write equations.",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "license": "Apache-2.0",
   "author": {
     "name": "Hugh Sorby",
@@ -9,12 +9,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/physiomelinks/celldl2cellml.git",
+    "url": "git+https://github.com/physiomelinks/bgrdf2cellml.git",
     "directory": "packages/math-ast"
   },
-  "homepage": "https://github.com/physiomelinks/celldl2cellml/tree/main/packages/math-ast#readme",
+  "homepage": "https://github.com/physiomelinks/bgrdf2cellml/tree/main/packages/math-ast#readme",
   "bugs": {
-    "url": "https://github.com/physiomelinks/celldl2cellml/issues"
+    "url": "https://github.com/physiomelinks/bgrdf2cellml/issues"
   },
   "keywords": [
     "mathml",

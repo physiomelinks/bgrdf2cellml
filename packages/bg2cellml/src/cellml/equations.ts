@@ -2,10 +2,11 @@
  * The model's equations as MathML in the `main` component, from
  * `CellMLModel.__equations_to_mathml` in `cellml/__init__.py`.
  *
- * As in Python, they come in three groups, each after a comment: element
- * ODEs (constitutive relations with a derivative on the left), element
- * algebraics (other constitutive relations, and the equations of elements
- * acting as junctions), then junction algebraics. Within a group they're
+ * They come in groups, each after a comment: as in Python, element ODEs
+ * (constitutive relations with a derivative on the left), element algebraics
+ * (other constitutive relations, and the equations of elements acting as
+ * junctions) and junction algebraics, then the definitions of domain
+ * constants (`RT = R*T`), which Python doesn't have. Within a group they're
  * sorted by the text sympy gives the left side (`q_1`, `Derivative(q_1, t)`).
  * Each equation is its own `<math>`.
  *
@@ -41,6 +42,7 @@ export const EQUATION_GROUPS = [
   { group: 'elementODEs', description: 'Element ODEs' },
   { group: 'elementAlgebraics', description: 'Element algebraics' },
   { group: 'junctionAlgebraics', description: 'Junction algebraics' },
+  { group: 'domainConstants', description: 'Domain constants' },
 ] as const
 
 export type EquationGroup = (typeof EQUATION_GROUPS)[number]['group']
@@ -109,6 +111,7 @@ const byLeftSide = (a: CellMLEquation, b: CellMLEquation): number => {
 
 /** Python's grouping; `undefined` for a constitutive relation whose left side is neither a variable nor a derivative. */
 function groupOf(equation: ModelEquation): EquationGroup | undefined {
+  if (equation.provenance === 'dc') return 'domainConstants'
   if (equation.provenance === 'js') return 'junctionAlgebraics'
   if (equation.provenance === 'be') return 'elementAlgebraics'
   const left = equation.equation.left.type

@@ -40,6 +40,7 @@ const DIFFERENCES = {
   constantsOrder: 'Domain constants, and template parameters and variables, are sorted by name',
   equationForm: 'Equations are written in a different form',
   bondCounts: 'Bond counts are used, so `example_B2` differs from Python',
+  gasConstant: '`RT` is `R T`, and a model sets `T`',
 } as const
 
 type Kind = keyof typeof DIFFERENCES
@@ -180,11 +181,37 @@ const numberUnits = (math: string): string[] => [...math.matchAll(/<cn\b[^>]*cel
 const numberTexts = (math: string): string[] => [...math.matchAll(/<cn\b[^>]*>([^<]*)<\/cn>/g)].map((m) => m[1]!.trim())
 const numberCount = (node: AstNode): number => [...walk(node)].filter((n) => n.type === 'Number').length
 
+/**
+ * Where Python has the constant `RT`, ours has `R`, `T` and `RT` with no value
+ * of its own, defined first as `RT = R*T`, which is Python's value. Takes
+ * `R`, `T` and that equation out of ours, and gives its `RT` Python's value,
+ * so the rest compares as before. Returns whether it did.
+ */
+function splitsRT(python: CellMLDocument, ours: CellMLDocument): boolean {
+  const value = (document: CellMLDocument, name: string): number | undefined => {
+    const text = document.variables.find((v) => v.name === name)?.initialValue
+    return text === undefined ? undefined : Number(text)
+  }
+  const pythonRT = value(python, 'RT')
+  const [R, T] = [value(ours, 'R'), value(ours, 'T')]
+  const defined = ours.groups.get('domainConstants') ?? []
+  const RT = ours.variables.find((v) => v.name === 'RT')
+  if (pythonRT === undefined || R === undefined || T === undefined || RT?.initialValue !== undefined || defined.length !== 1) return false
+  if (!equals(asWritten(defined[0]!), asWritten(RT_EQUATION)) || Math.abs(R * T - pythonRT) > 1e-9 * pythonRT) return false
+  ours.variables = ours.variables.filter((v) => v.name !== 'R' && v.name !== 'T')
+  RT.initialValue = String(pythonRT)
+  ours.groups.delete('domainConstants')
+  return true
+}
+
+const RT_EQUATION = '<math xmlns="http://www.w3.org/1998/Math/MathML"><apply><eq/><ci>RT</ci><apply><times/><ci>R</ci><ci>T</ci></apply></apply></math>'
+
 function compare(c: ReferenceCase): { kinds: Set<Kind>; unexplained: string[] } {
   const kinds = new Set<Kind>()
   const unexplained: string[] = []
   const python = readCellML(pythonCellML(c))
   const ours = readCellML(ourCellML(c))
+  if (splitsRT(python, ours)) kinds.add('gasConstant')
   const same = (what: string, a: unknown, b: unknown): boolean => {
     if (JSON.stringify(a) === JSON.stringify(b)) return true
     unexplained.push(`${what}: Python's ${JSON.stringify(a)}, ours ${JSON.stringify(b)}`)

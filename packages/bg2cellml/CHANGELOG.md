@@ -1,5 +1,33 @@
 # @physiomelinks/bg2cellml
 
+## 0.7.0
+
+### Minor Changes
+
+- aa01820: `RT` is the gas constant `R` times the temperature `T`, and a model sets `T`.
+  
+  - bg2cellml: a domain constant can be defined by an equation in the domain's other constants (`bgf:definedBy`) and can be fixed (`bgf:isFixed`), as physiomelinks/BG-RDF's chemical and hydraulic domains now declare `R` (8.314462618 J/(mol K), fixed), `T` (310.15 K) and `RT = R*T`. The CellML has `R` and `T` with their values and `RT` with none, defined by `RT = R*T` after the other equations under the comment `Domain constants` (in sections, under `Other relations`). A model's `bgf:constantValue` for a fixed constant or a defined one is an error: for `RT` it says to give `T` instead.
+  
+  At the default temperature `RT` is 2578.73058 J/mol, as before.
+- 4c44752: A model can give its own value of a domain constant, such as its temperature `T`.
+  
+  - bg2cellml: `bgf:constantValue [ bgf:varName "T" ; bgf:hasValue "308 K"^^cdt:ucum ]` on a `bgf:BondgraphModel` replaces the template's value of that constant in the CellML, converted to the constant's units and rescaled with the unit system. `bgf:forDomain` names the domain where more than one has the constant. A constant no domain of the model's elements has, units that are not the constant's, and two values of one constant are errors. `BondgraphModel.constantValues` lists them.
+  
+  A model without one gives the same CellML as before.
+
+### Patch Changes
+
+- fe4b72a: A bond graph with no storage converts to an algebraic model.
+  
+  - bg2cellml: the variable of integration `t` is declared only when an equation uses it. A model of fixed potentials and reactions alone has no differential equation, and its unused `t` failed libCellML's analysis ("The type of variable 't' in component 'main' is unknown").
+- c4c7d76: `convert()` solves a transformer that ends at a source for the transformer's own variable.
+  
+  - bg2cellml: a source's own potential or flow is given, so `convert()` counts it as defined. A transformer on a reaction's reverse side that ends at a voltage source (`R1 -> TF -> V`) was written `u_Se_V = TF * u_TF_0`, which defines the source's potential a second time; it is now `u_TF_0 = u_Se_V / TF`. A membrane potential held by a source can then act on both sides of a reaction, as one held by a capacitor already could.
+  
+  `celldl2cellml()` gives the same CellML as before for every model.
+- @physiomelinks/cellml-units@0.7.0
+  - @physiomelinks/math-ast@0.7.0
+
 ## 0.6.2
 
 ### Patch Changes

@@ -125,14 +125,18 @@ function pythonModel(file: string): Model {
 
 function expectSameVariables(ours: Model, python: Model): void {
   const constants = new Set([...framework.domains.values()].flatMap((domain) => domain.constants.map((constant) => constant.name)))
-  const ourRows = variablesOf(ours)
+  const all = variablesOf(ours)
   const theirRows = constantsByName(variablesOf(python), constants)
+  // Python has RT's value where ours has R and T, and RT = R*T (`differences.test.ts`)
+  const valueOf = (name: string): number | undefined => all.find((row) => row.name === name)?.initialValue
+  const ourRows = all.filter((row) => row.name !== 'R' && row.name !== 'T')
   expect(ourRows.map((row) => row.name)).toEqual(theirRows.map((row) => row.name))
   ourRows.forEach((row, index) => {
     const theirs = theirRows[index]!
     const message = `${row.name}: ${row.units.name()} and ${theirs.units.name()}`
     expect(libcellml.Units.equivalent(row.units, theirs.units), message).toBe(true)
-    expect(row.initialValue, `${row.name}'s initial value`).toBe(theirs.initialValue)
+    if (row.name === 'RT' && row.initialValue === undefined) expect(valueOf('R')! * valueOf('T')!).toBeCloseTo(theirs.initialValue!, 5)
+    else expect(row.initialValue, `${row.name}'s initial value`).toBe(theirs.initialValue)
     row.units.delete?.()
     theirs.units.delete?.()
   })
@@ -320,7 +324,6 @@ describe('variables of hand-built models', () => {
     try {
       expect(messages(log)).toEqual([])
       expect(result.variables.map((v) => [v.name, v.kind, v.source?.symbol])).toEqual([
-        ['t', 'voi', undefined],
         ['q', 'variable', 'b'],
       ])
     } finally {
@@ -337,7 +340,6 @@ describe('variables of hand-built models', () => {
     )
     expect(messages(log)).toEqual([])
     expect(rows).toEqual([
-      ['t', 'second', undefined],
       ['k', 'mol_per_s', 1],
     ])
   })
@@ -354,7 +356,7 @@ describe('variables of hand-built models', () => {
       'Variable k of b (#model_b) differs from variable k of a (#model_a): units mol/s, value 2 mol/s != units mol/s, value 1 mol/s',
       'Variable k of c (#model_c) differs from variable k of a (#model_a): units /s, value 1 /s != units mol/s, value 1 mol/s',
     ])
-    expect(rows.map((row) => row[0])).toEqual(['t', 'k'])
+    expect(rows.map((row) => row[0])).toEqual(['k'])
   })
 
   it('reports a variable named as the variable of integration or a constant', () => {
@@ -370,7 +372,6 @@ describe('variables of hand-built models', () => {
     ])
     // The constant's value is converted into its units
     expect(rows).toEqual([
-      ['t', 'second', undefined],
       ['RT', 'J_per_mol', 2500],
     ])
   })
@@ -400,7 +401,7 @@ describe('variables of hand-built models', () => {
         [{ iri: `${MODEL_IRI}_I`, symbol: 'I', variables: new Map([['', variable('I', 'C/s')]]) }],
       ),
     )
-    expect(rows.map((row) => row[0])).toEqual(['t', 'I', 'R_R', 'u_R', 'v_R'])
+    expect(rows.map((row) => row[0])).toEqual(['I', 'R_R', 'u_R', 'v_R'])
   })
 
   it('reports units CellML 2.0 cannot express, leaving the variable out', () => {
@@ -408,7 +409,7 @@ describe('variables of hand-built models', () => {
     expect(messages(log)).toHaveLength(1)
     expect(messages(log)[0]).toMatch(/^Variable T_a of a \(#model_a\): .*affine temperature/)
     expect(log.issues[0]).toMatchObject({ severity: 'error', stage: 'units', subject: `${MODEL_IRI}_a` })
-    expect(rows.map((row) => row[0])).toEqual(['t'])
+    expect(rows.map((row) => row[0])).toEqual([])
   })
 
   it("gives an issue the diagram id of an element in the model's document", () => {

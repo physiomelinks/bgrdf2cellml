@@ -250,17 +250,19 @@ export function loadPythonFramework(manifest: Manifest = loadManifest()): Python
  * What physiomelinks/BG-RDF, the fork the bg-rdf submodule follows, adds to
  * the BG-RDF files the references came from (CellDL/BG-RDF v2026-04-12):
  * Finbar Argus's constitutive laws, transformer and gyrator nodes, naming
- * rules and element styles. It only adds, and the examples are unchanged, so
- * the references still hold; the Python bg2cellml 0.11.2 can't load these
- * files (it can't read `<root/>`), so they can't be regenerated from them.
+ * rules, element styles, and `RT` as `R T` with `T` settable. Apart from that
+ * last one, which keeps `RT`'s value (`differences.test.ts` checks it), it
+ * only adds, and the examples are unchanged, so the references still hold;
+ * the Python bg2cellml 0.11.2 can't load these files (it can't read
+ * `<root/>`), so they can't be regenerated from them.
  */
 export const FORK_ADDITIONS = {
-  commit: 'cd1e4e91b0ec6c07939bd1180cfdecdc9c03de4c',
+  commit: '8bb8ac88b39586908cab0d09a620338ef10ea022',
   /** Each changed file's hash at `commit`. */
   files: {
-    'schema/ontology.ttl': 'c5416ed4e9047e70081d95a454c11d3223d446135e83aa2d7e1ed43cd68982bf',
-    'templates/chemical.ttl': 'd6f420a13c9dcddd2e68281d74575c8a106073f5a19dcf94dfadbaf370e64ce0',
-    'templates/hydraulic.ttl': 'e05370c547dff0817944a9f9dd45391262a8dd788c15dc01a6d001cfe52d79ff',
+    'schema/ontology.ttl': 'a7baff79a1646afd1c6839d71449a6f550812f093fb66368aa1914ca6dd0fc98',
+    'templates/chemical.ttl': 'f5ae9228852f4b1101189b6c236044446002f1f2d829e3c5001efd24abf94e4e',
+    'templates/hydraulic.ttl': 'aea20846edddb1c5699ca36d372f4b713d7236fa06961b874c35bc8aacb2ff81',
   } as Readonly<Record<string, string>>,
   elementTemplates: ['BernoulliHydraulicResistor', 'GainChemicalReaction', 'SaturatingChemicalConcentration', 'SaturatingChemicalReaction'],
   compositeTemplates: [

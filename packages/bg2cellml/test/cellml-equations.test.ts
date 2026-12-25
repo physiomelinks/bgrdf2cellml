@@ -70,6 +70,17 @@ const loadCase = (c: ReferenceCase): BondgraphModel => BondgraphModel.fromTurtle
 /** Python's group comments, as it writes them, and ours. */
 const GROUP_OF_COMMENT = new Map<string, string>(EQUATION_GROUPS.map(({ group, description }) => [description, group]))
 
+/**
+ * Ours without the definitions of domain constants, which Python doesn't
+ * have, checking they are the one `RT = R*T` where there are any.
+ */
+function withoutDomainConstants(groups: Map<string, Equation[]>): Map<string, Equation[]> {
+  const defined = groups.get('domainConstants')
+  if (defined !== undefined) expect(defined.map((equation) => equation.left)).toEqual([{ type: 'Identifier', name: 'RT' }])
+  groups.delete('domainConstants')
+  return groups
+}
+
 /** A CellML file's equations by group, in order: each `<math>` read with `read`, after the comment naming its group. */
 function equationsByGroup(cellml: string, read: (math: string) => Equation): Map<string, Equation[]> {
   const groups = new Map<string, Equation[]>()
@@ -175,7 +186,7 @@ describe('the reference examples', () => {
 
   describe.each(examples.filter((c) => !withBondCounts.has(c.name)))('$name', (c) => {
     it("has Python's equations, in its groups and order", () => {
-      const actual = equationsByGroup(ourCellML(c), ours)
+      const actual = withoutDomainConstants(equationsByGroup(ourCellML(c), ours))
       const expected = equationsByGroup(readFileSync(`${REFERENCE_DIR}${c.pythonCellml}`, 'utf8'), pythons)
       expect([...actual.keys()]).toEqual([...expected.keys()])
       for (const [group, equations] of expected) expectSameEquations(actual.get(group)!, equations, group)
@@ -184,7 +195,7 @@ describe('the reference examples', () => {
 
   describe.each(examples.filter((c) => withBondCounts.has(c.name)))('$name', (c) => {
     it('has the equations of Python with bug 3 fixed, in its groups', () => {
-      const actual = equationsByGroup(ourCellML(c), ours)
+      const actual = withoutDomainConstants(equationsByGroup(ourCellML(c), ours))
       const python = loadFixedPythonModel(c)
       const expected = new Map<string, Equation[]>()
       for (const { provenance, mathml, text: written } of python.equations) {

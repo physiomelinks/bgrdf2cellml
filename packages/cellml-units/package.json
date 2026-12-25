@@ -1,7 +1,7 @@
 {
   "name": "@physiomelinks/cellml-units",
   "description": "Turn UCUM unit codes into CellML 2.0 units, and compare and convert them with libCellML.",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "license": "Apache-2.0",
   "author": {
     "name": "Hugh Sorby",
@@ -9,12 +9,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/physiomelinks/celldl2cellml.git",
+    "url": "git+https://github.com/physiomelinks/bgrdf2cellml.git",
     "directory": "packages/cellml-units"
   },
-  "homepage": "https://github.com/physiomelinks/celldl2cellml/tree/main/packages/cellml-units#readme",
+  "homepage": "https://github.com/physiomelinks/bgrdf2cellml/tree/main/packages/cellml-units#readme",
   "bugs": {
-    "url": "https://github.com/physiomelinks/celldl2cellml/issues"
+    "url": "https://github.com/physiomelinks/bgrdf2cellml/issues"
   },
   "keywords": [
     "cellml",

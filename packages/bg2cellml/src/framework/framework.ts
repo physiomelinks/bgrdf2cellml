@@ -5,7 +5,7 @@
  */
 
 import { compatible, isStockUnitSystem, type LibCellML, type UnitSystemId } from '@physiomelinks/cellml-units'
-import type { ParseOptions } from '@physiomelinks/math-ast'
+import { variables, type Equation, type ParseOptions } from '@physiomelinks/math-ast'
 
 import { IssueLog } from '../issues.js'
 import type { RdfGraph, ResultRow } from '../rdf/graph.js'
@@ -19,7 +19,7 @@ import {
   JUNCTION_STRUCTURES,
   domainConstantsQuery,
 } from '../rdf/queries.js'
-import { elementTemplateFromRow, type ElementTemplate, type TemplateOptions } from './templates.js'
+import { elementTemplateFromRow, readEquations, type ElementTemplate, type TemplateOptions } from './templates.js'
 import { Rescaler } from './unit-system.js'
 import { DeclarationError, makeVariable, type VariableDefinition } from './variables.js'
 
@@ -40,9 +40,20 @@ export interface Domain {
   readonly flow: VariableDefinition
   readonly potential: VariableDefinition
   readonly quantity: VariableDefinition
-  readonly constants: readonly VariableDefinition[]
+  readonly constants: readonly DomainConstant[]
   /** The flow, potential and quantity names, such as `v`, `u` and `q`. */
   readonly intrinsicSymbols: readonly string[]
+}
+
+/**
+ * A constant of a domain: a value, or an equation in the domain's other
+ * constants (`bgf:definedBy`, such as `RT = R*T`). A model can give its own
+ * value only to a constant that is neither fixed (`bgf:isFixed`, such as the
+ * gas constant `R`) nor defined by others.
+ */
+export interface DomainConstant extends VariableDefinition {
+  readonly fixed?: true
+  readonly definedBy?: Equation
 }
 
 /**
@@ -100,7 +111,7 @@ export class BondgraphFramework {
     const framework = new BondgraphFramework()
     const version = graph.select(FRAMEWORK_VERSION)[0]?.get('version')?.value
     if (version !== undefined) framework.version = version
-    framework.#loadDomains(graph)
+    framework.#loadDomains(graph, runtime.domParser)
     framework.#loadElementTemplates(graph, {
       compatible: (a, b) => compatible(runtime.libcellml, a, b),
       ...(runtime.domParser === undefined ? {} : { domParser: runtime.domParser }),
@@ -115,7 +126,7 @@ export class BondgraphFramework {
    * with a problem is reported and left out, rather than failing the whole
    * framework as in Python.
    */
-  #loadDomains(graph: RdfGraph): void {
+  #loadDomains(graph: RdfGraph, domParser: ParseOptions['domParser']): void {
     const rows = groupRows(graph.select(DOMAIN_QUERY), 'domain')
 
     for (const [iri, [row, ...others]] of rows) {
@@ -124,7 +135,7 @@ export class BondgraphFramework {
         continue
       }
       try {
-        this.domains.set(iri, domainFromRow(graph, iri, row!))
+        this.domains.set(iri, domainFromRow(graph, iri, row!, domParser))
       } catch (error) {
         if (!(error instanceof DeclarationError)) throw error
         this.log.report(error.message, iri)
@@ -302,20 +313,27 @@ export class BondgraphFramework {
 //==============================================================================
 
 /** A domain from a row of `DOMAIN_QUERY`, with its constants. Throws a `DeclarationError` for a bad declaration. */
-function domainFromRow(graph: RdfGraph, iri: string, row: ResultRow): Domain {
+function domainFromRow(graph: RdfGraph, iri: string, row: ResultRow, domParser: ParseOptions['domParser']): Domain {
   const variable = (kind: 'flow' | 'potential' | 'quantity', type: string): VariableDefinition =>
     makeVariable(iri, row.get(`${kind}Name`)!.value, { units: row.get(`${kind}Units`)!, type })
   const flow = variable('flow', BGF.FlowVariable)
   const potential = variable('potential', BGF.PotentialVariable)
   const quantity = variable('quantity', BGF.QuantityVariable)
 
-  const constants: VariableDefinition[] = []
-  for (const constant of graph.select(domainConstantsQuery(iri))) {
-    const defined = makeVariable(iri, constant.get('name')!.value, { value: constant.get('value')! })
-    if (constants.some((other) => other.name === defined.name)) {
-      throw new DeclarationError(`Domain <${iri}> has more than one constant named ${defined.name}`)
+  const constants: DomainConstant[] = []
+  for (const row of graph.select(domainConstantsQuery(iri))) {
+    const constant = domainConstant(iri, row, domParser)
+    if (constants.some((other) => other.name === constant.name)) {
+      throw new DeclarationError(`Domain <${iri}> has more than one constant named ${constant.name}`)
     }
-    constants.push(defined)
+    constants.push(constant)
+  }
+  const names = new Set(constants.map((constant) => constant.name))
+  for (const { name, definedBy } of constants) {
+    const others = definedBy === undefined ? [] : variables(definedBy.right).filter((used) => used === name || !names.has(used))
+    if (others.length > 0) {
+      throw new DeclarationError(`Constant ${name} of <${iri}> is defined by ${others.join(', ')}, which must be other constants of the domain`)
+    }
   }
 
   const label = row.get('label')?.value
@@ -329,6 +347,26 @@ function domainFromRow(graph: RdfGraph, iri: string, row: ResultRow): Domain {
     constants,
     intrinsicSymbols: [flow.name, potential.name, quantity.name],
   }
+}
+
+/** A constant from a row of `domainConstantsQuery`: a value, or units and an equation for it. */
+function domainConstant(iri: string, row: ResultRow, domParser: ParseOptions['domParser']): DomainConstant {
+  const name = row.get('name')!.value
+  const value = row.get('value')
+  const units = row.get('units')
+  const relation = row.get('definedBy')
+  const fixed = row.get('fixed')?.value === 'true'
+  if ((value === undefined) === (relation === undefined)) {
+    throw new DeclarationError(`Constant ${name} of <${iri}> needs either a value or an equation defining it (bgf:definedBy), not ${value === undefined ? 'neither' : 'both'}`)
+  }
+  const variable = makeVariable(iri, name, { ...(value === undefined ? {} : { value }), ...(units === undefined ? {} : { units }) })
+  if (relation === undefined) return { ...variable, ...(fixed ? { fixed } : {}) }
+  const equations = readEquations(relation.value, `Constant ${name} of <${iri}>`, domParser === undefined ? {} : { domParser })
+  const [definedBy] = equations
+  if (equations.length !== 1 || definedBy!.left.type !== 'Identifier' || definedBy!.left.name !== variable.name) {
+    throw new DeclarationError(`Constant ${name} of <${iri}> must be defined by one equation with ${name} on its left side`)
+  }
+  return { ...variable, definedBy: definedBy!, ...(fixed ? { fixed } : {}) }
 }
 
 /** Query rows grouped by the IRI in `key`, in query order. */
