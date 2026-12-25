@@ -257,18 +257,24 @@ export function loadPythonFramework(manifest: Manifest = loadManifest()): Python
  * `<root/>`), so they can't be regenerated from them.
  */
 export const FORK_ADDITIONS = {
-  commit: '439f10331e231dbd72b29126f1222d0d64927326',
+  commit: '8bb8ac88b39586908cab0d09a620338ef10ea022',
   /** Each changed file's hash at `commit`. */
   files: {
     'schema/ontology.ttl': 'a7baff79a1646afd1c6839d71449a6f550812f093fb66368aa1914ca6dd0fc98',
-    'templates/chemical.ttl': '1d3af129e695aedf662f9723f0f3e924eb37fc0a8c0ab7da615099be15bb7f2a',
+    'templates/chemical.ttl': 'f5ae9228852f4b1101189b6c236044446002f1f2d829e3c5001efd24abf94e4e',
     'templates/hydraulic.ttl': 'aea20846edddb1c5699ca36d372f4b713d7236fa06961b874c35bc8aacb2ff81',
   } as Readonly<Record<string, string>>,
-  elementTemplates: ['BernoulliHydraulicResistor', 'SaturatingChemicalConcentration', 'SaturatingChemicalReaction'],
-  compositeTemplates: ['BernoulliHydraulicResistanceNode', 'SaturatingChemicalReactionNode', 'SaturatingChemicalStorageNode'],
+  elementTemplates: ['BernoulliHydraulicResistor', 'GainChemicalReaction', 'SaturatingChemicalConcentration', 'SaturatingChemicalReaction'],
+  compositeTemplates: [
+    'BernoulliHydraulicResistanceNode',
+    'GainChemicalReactionNode',
+    'SaturatingChemicalReactionNode',
+    'SaturatingChemicalStorageNode',
+  ],
   /** Junction structures: the composites, and the transform node's two kinds. */
   junctions: [
     'BernoulliHydraulicResistanceNode',
+    'GainChemicalReactionNode',
     'GyratorNode',
     'SaturatingChemicalReactionNode',
     'SaturatingChemicalStorageNode',
